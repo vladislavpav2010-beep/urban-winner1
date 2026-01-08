@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body { background: #070b10; color: white; font-family: 'Roboto', sans-serif; margin: 0; overflow: hidden; }
+        .top-bar { display: flex; justify-content: space-between; padding: 10px 15px; background: #0d1218; border-bottom: 1px solid #1c252f; font-size: 14px; }
+        .game-screen { height: 320px; position: relative; background: radial-gradient(circle at bottom left, #0e1a2b, #070b10); border-bottom: 1px solid #1c252f; overflow: hidden; }
+        
+        /* Сетка и график */
+        .grid { position: absolute; width: 200%; height: 200%; background-image: linear-gradient(#16212a 1px, transparent 1px), linear-gradient(90deg, #16212a 1px, transparent 1px); background-size: 40px 40px; transform: translate(-25%, -25%); opacity: 0.3; }
+        canvas { position: absolute; bottom: 0; left: 0; z-index: 2; }
+
+        .multiplier { position: absolute; width: 100%; top: 30%; text-align: center; font-size: 55px; font-weight: 800; color: #00d2ff; z-index: 10; transition: color 0.2s; }
+        .rocket { position: absolute; font-size: 45px; z-index: 5; transform-origin: center; bottom: 20px; left: 20px; }
+        
+        /* Кнопка и ставки */
+        .controls { padding: 15px; background: #0d1218; }
+        .btn-bet { background: #007bff; border: none; width: 100%; padding: 16px; color: white; border-radius: 12px; font-size: 18px; font-weight: bold; box-shadow: 0 4px 15px rgba(0,123,255,0.4); }
+        .btn-cashout { background: #ff9500; }
+
+        .history { height: 180px; overflow-y: scroll; padding: 10px; background: #070b10; }
+        .bet-row { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #161d25; font-size: 13px; color: #8b9bb4; }
+        .win { color: #00ff88; font-weight: bold; }
+
+        .nav { display: flex; justify-content: space-around; padding: 12px; background: #0d1218; border-top: 1px solid #1c252f; color: #5c6b7f; font-size: 11px; }
+        .active { color: #00d2ff; }
+    </style>
+</head>
+<body>
+    <div class="top-bar">
+        <span>👤 146</span>
+        <span style="color: #00d2ff;">💎 0.12 TON</span>
+    </div>
+
+    <div class="game-screen">
+        <div class="grid" id="grid"></div>
+        <div class="multiplier" id="m">1.00x</div>
+        <canvas id="chart"></canvas>
+        <div class="rocket" id="r">🚀</div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-bet" id="btn" onclick="handleBtn()">Сделать ставку</button>
+    </div>
+
+    <div class="history" id="history">
+        <div class="bet-row"><span>Canva</span><span>💎 1.50</span><span class="win">x1.61</span></div>
+        <div class="bet-row"><span>hlbsmff</span><span>💎 1.19</span><span class="win">x1.61</span></div>
+    </div>
+
+    <div class="nav">
+        <div>ТОП</div><div class="active">КРАШ</div><div>ПРОФИЛЬ</div>
+    </div>
+
+    <script>
+        let tg = window.Telegram.WebApp;
+        tg.expand();
+
+        let m = 1.00;
+        let isRunning = false;
+        let crashAt = 0;
+        let timer;
+        let canvas = document.getElementById('chart');
+        let ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = 320;
+
+        function handleBtn() {
+            let btn = document.getElementById('btn');
+            if (!isRunning) {
+                m = 1.00;
+                isRunning = true;
+                crashAt = (Math.random() * 3 + 1.2).toFixed(2);
+                btn.innerText = "ЗАБРАТЬ";
+                btn.classList.add('btn-cashout');
+                document.getElementById('m').style.color = "#00d2ff";
+                startRound();
+            } else {
+                stopRound(false);
+            }
+        }
+
+        function startRound() {
+            ctx.clearRect(0,0, canvas.width, canvas.height);
+            timer = setInterval(() => {
+                m += 0.01;
+                document.getElementById('m').innerText = m.toFixed(2) + "x";
+                
+                let x = (m - 1) * 60;
+                let y = (m - 1) * 40;
+                
+                // Двигаем ракету и сетку
+                document.getElementById('r').style.transform = `translate(${x}px, -${y}px)`;
+                document.getElementById('grid').style.transform = `translate(${-25 - (x/10)}%, ${-25 + (y/10)}%)`;
+
+                // Рисуем линию
+                ctx.strokeStyle = "#00d2ff";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(20, 300);
+                ctx.lineTo(20 + x, 300 - y);
+                ctx.stroke();
+
+                if (m >= crashAt) stopRound(true);
+            }, 80);
+        }
+
+        function stopRound(isCrash) {
+            clearInterval(timer);
+            isRunning = false;
+            let btn = document.getElementById('btn');
+            btn.innerText = "ИГРАТЬ СНОВА";
+            btn.classList.remove('btn-cashout');
+            if (isCrash) {
+                document.getElementById('m').innerText = "💥 " + m.toFixed(2) + "x";
+                document.getElementById('m').style.color = "#ff4d4d";
+            }
+        }
+    </script>
+</body>
+</html>
