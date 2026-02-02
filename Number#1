@@ -1,124 +1,410 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <style>
-        body { background: #070b10; color: white; font-family: 'Roboto', sans-serif; margin: 0; overflow: hidden; }
-        .top-bar { display: flex; justify-content: space-between; padding: 10px 15px; background: #0d1218; border-bottom: 1px solid #1c252f; font-size: 14px; }
-        .game-screen { height: 320px; position: relative; background: radial-gradient(circle at bottom left, #0e1a2b, #070b10); border-bottom: 1px solid #1c252f; overflow: hidden; }
-        
-        /* Сетка и график */
-        .grid { position: absolute; width: 200%; height: 200%; background-image: linear-gradient(#16212a 1px, transparent 1px), linear-gradient(90deg, #16212a 1px, transparent 1px); background-size: 40px 40px; transform: translate(-25%, -25%); opacity: 0.3; }
-        canvas { position: absolute; bottom: 0; left: 0; z-index: 2; }
+<!DOCTYPE html>  <html lang="ru">  
+<head>  
+    <meta charset="UTF-8">  
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">  
+    <title>Crash TON Ultimate</title>  
+    <style>  
+        :root {  
+            --bg: #0d1012;  
+            --card: #181c1f;  
+            --blue: #007bff;  
+            --green: #28a745;  
+            --red: #dc3545;  
+            --text-sec: #848e9c;  
+            --border: #2b3139;  
+        }  
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }  
+        body { background: var(--bg); color: white; margin: 0; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }  /* --- HEADER --- */  
+    .header {  
+        display: flex; justify-content: space-between; align-items: center;  
+        padding: 12px 16px; background: var(--bg); z-index: 20;  
+    }  
+    .online-badge {  
+        background: rgba(40, 44, 52, 0.8); padding: 5px 12px; border-radius: 20px;  
+        color: var(--green); font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px;  
+    }  
+    .balance-box {  
+        background: var(--card); padding: 5px 5px 5px 15px; border-radius: 25px;  
+        display: flex; align-items: center; gap: 10px; border: 1px solid var(--border);  
+    }  
+    .balance-box span { font-weight: 800; font-size: 15px; }  
+    .add-btn {  
+        width: 28px; height: 28px; background: var(--blue); border-radius: 50%;  
+        display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; cursor: pointer;  
+    }  
 
-        .multiplier { position: absolute; width: 100%; top: 30%; text-align: center; font-size: 55px; font-weight: 800; color: #00d2ff; z-index: 10; transition: color 0.2s; }
-        .rocket { position: absolute; font-size: 45px; z-index: 5; transform-origin: center; bottom: 20px; left: 20px; }
-        
-        /* Кнопка и ставки */
-        .controls { padding: 15px; background: #0d1218; }
-        .btn-bet { background: #007bff; border: none; width: 100%; padding: 16px; color: white; border-radius: 12px; font-size: 18px; font-weight: bold; box-shadow: 0 4px 15px rgba(0,123,255,0.4); }
-        .btn-cashout { background: #ff9500; }
+    /* --- PAGES LAYOUT --- */  
+    .page { flex: 1; display: none; flex-direction: column; overflow-y: auto; padding-bottom: 80px; }  
+    .page.active { display: flex; }  
 
-        .history { height: 180px; overflow-y: scroll; padding: 10px; background: #070b10; }
-        .bet-row { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #161d25; font-size: 13px; color: #8b9bb4; }
-        .win { color: #00ff88; font-weight: bold; }
+    /* --- GAME PAGE --- */  
+    .game-container {  
+        position: relative; height: 350px; width: 100%;  
+        background: radial-gradient(circle at center, #1b2026 0%, #0d1012 70%);  
+        border-bottom: 1px solid var(--border);  
+        display: flex; align-items: center; justify-content: center; overflow: hidden;  
+    }  
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; }  
+      
+    .center-info { position: relative; z-index: 5; text-align: center; }  
+    .multiplier { font-size: 72px; font-weight: 900; letter-spacing: -2px; text-shadow: 0 5px 20px rgba(0,0,0,0.5); font-variant-numeric: tabular-nums; }  
+    .multiplier.crashed { color: var(--red); }  
+    .status-text { color: var(--text-sec); font-size: 14px; font-weight: 600; text-transform: uppercase; margin-top: -10px; }  
+      
+    .history-row {  
+        display: flex; gap: 8px; padding: 10px 16px; background: var(--bg);  
+        overflow-x: auto; white-space: nowrap; height: 50px; align-items: center;  
+    }  
+    .hist-item {  
+        padding: 4px 10px; background: var(--card); border-radius: 6px;  
+        font-size: 12px; font-weight: 700; color: var(--text-sec); border: 1px solid var(--border);  
+    }  
+    .hist-item.high { color: var(--blue); border-color: rgba(0,123,255,0.3); }  
 
-        .nav { display: flex; justify-content: space-around; padding: 12px; background: #0d1218; border-top: 1px solid #1c252f; color: #5c6b7f; font-size: 11px; }
-        .active { color: #00d2ff; }
-    </style>
-</head>
-<body>
-    <div class="top-bar">
-        <span>👤 146</span>
-        <span style="color: #00d2ff;">💎 0.12 TON</span>
-    </div>
+    .controls-area { padding: 16px; background: var(--bg); }  
+    .bet-btn {  
+        width: 100%; height: 56px; border: none; border-radius: 14px;  
+        background: var(--blue); color: white; font-size: 18px; font-weight: 800;  
+        cursor: pointer; box-shadow: 0 4px 0 #0056b3; transition: transform 0.1s;  
+    }  
+    .bet-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #0056b3; }  
+    .bet-btn.cashout { background: var(--green); box-shadow: 0 4px 0 #1e7e34; }  
+    .bet-btn:disabled { background: var(--card); color: var(--text-sec); box-shadow: none; opacity: 0.7; cursor: not-allowed; }  
 
-    <div class="game-screen">
-        <div class="grid" id="grid"></div>
-        <div class="multiplier" id="m">1.00x</div>
-        <canvas id="chart"></canvas>
-        <div class="rocket" id="r">🚀</div>
-    </div>
+    .players-list { flex: 1; padding: 0 16px; }  
+    .player-row {  
+        display: flex; justify-content: space-between; align-items: center;  
+        padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px;  
+    }  
 
-    <div class="controls">
-        <button class="btn-bet" id="btn" onclick="handleBtn()">Сделать ставку</button>
-    </div>
+    /* --- PROFILE PAGE --- */  
+    .profile-header { padding: 24px 16px; display: flex; align-items: center; gap: 16px; }  
+    .avatar-circle {  
+        width: 64px; height: 64px; background: var(--green); color: white;  
+        border-radius: 50%; display: flex; align-items: center; justify-content: center;  
+        font-size: 24px; font-weight: bold; position: relative;  
+    }  
+    .user-info h2 { margin: 0; font-size: 20px; font-weight: 700; }  
+    .flag-badge {  
+        background: var(--card); padding: 4px 8px; border-radius: 6px;  
+        font-size: 12px; display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; border: 1px solid var(--border);  
+    }  
 
-    <div class="history" id="history">
-        <div class="bet-row"><span>Canva</span><span>💎 1.50</span><span class="win">x1.61</span></div>
-        <div class="bet-row"><span>hlbsmff</span><span>💎 1.19</span><span class="win">x1.61</span></div>
-    </div>
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px; }  
+    .act-btn {  
+        background: var(--card); border: 1px solid var(--border); padding: 14px;  
+        border-radius: 12px; color: white; font-weight: 700; text-align: center; cursor: pointer;  
+    }  
+    .act-btn.primary { background: var(--blue); border: none; }  
 
-    <div class="nav">
-        <div>ТОП</div><div class="active">КРАШ</div><div>ПРОФИЛЬ</div>
-    </div>
+    .section-box {  
+        background: var(--card); margin: 20px 16px 0; padding: 16px; border-radius: 16px;  
+    }  
+    .box-header { display: flex; justify-content: space-between; margin-bottom: 12px; font-weight: 700; font-size: 15px; }  
+    .link-blue { color: var(--blue); font-size: 13px; font-weight: 600; cursor: pointer; }  
+      
+    .inv-items { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px; }  
+    .inv-slot {  
+        min-width: 70px; height: 70px; background: #23282e; border-radius: 12px;  
+        display: flex; align-items: center; justify-content: center; font-size: 24px; color: #555;  
+    }  
 
-    <script>
-        let tg = window.Telegram.WebApp;
-        tg.expand();
+    /* --- FOOTER NAV --- */  
+    .bottom-nav {  
+        position: fixed; bottom: 0; width: 100%; background: #16191e;  
+        border-top: 1px solid var(--border); display: flex; justify-content: space-around;  
+        padding: 10px 0 20px; z-index: 50;  
+    }  
+    .nav-item {  
+        text-align: center; color: var(--text-sec); font-size: 10px; font-weight: 600;  
+        display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; width: 60px;  
+    }  
+    .nav-item svg { width: 24px; height: 24px; fill: currentColor; }  
+    .nav-item.active { color: var(--blue); }  
+</style>
 
-        let m = 1.00;
-        let isRunning = false;
-        let crashAt = 0;
-        let timer;
-        let canvas = document.getElementById('chart');
-        let ctx = canvas.getContext('2d');
-        canvas.width = window.innerWidth;
-        canvas.height = 320;
+</head>  
+<body>  <div class="header">  
+    <div class="online-badge"><span style="color:#28a745">●</span> <span id="online-count">134</span></div>  
+    <div class="balance-box">  
+        <span id="balance-display">0.00</span>  
+        <div class="add-btn" onclick="addBalance()">+</div>  
+    </div>  
+</div>  
 
-        function handleBtn() {
-            let btn = document.getElementById('btn');
-            if (!isRunning) {
-                m = 1.00;
-                isRunning = true;
-                crashAt = (Math.random() * 3 + 1.2).toFixed(2);
-                btn.innerText = "ЗАБРАТЬ";
-                btn.classList.add('btn-cashout');
-                document.getElementById('m').style.color = "#00d2ff";
-                startRound();
-            } else {
-                stopRound(false);
-            }
-        }
+<div id="page-game" class="page active">  
+    <div class="game-container">  
+        <canvas id="graphCanvas"></canvas>  
+        <div class="center-info">  
+            <div class="multiplier" id="multiplier-text">1.00x</div>  
+            <div class="status-text" id="status-text">Ожидание ставки</div>  
+        </div>  
+    </div>  
+      
+    <div class="history-row" id="history-row">  
+        </div>  
 
-        function startRound() {
-            ctx.clearRect(0,0, canvas.width, canvas.height);
-            timer = setInterval(() => {
-                m += 0.01;
-                document.getElementById('m').innerText = m.toFixed(2) + "x";
-                
-                let x = (m - 1) * 60;
-                let y = (m - 1) * 40;
-                
-                // Двигаем ракету и сетку
-                document.getElementById('r').style.transform = `translate(${x}px, -${y}px)`;
-                document.getElementById('grid').style.transform = `translate(${-25 - (x/10)}%, ${-25 + (y/10)}%)`;
+    <div class="controls-area">  
+        <button class="bet-btn" id="action-btn">Сделать ставку (10.00)</button>  
+    </div>  
 
-                // Рисуем линию
-                ctx.strokeStyle = "#00d2ff";
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.moveTo(20, 300);
-                ctx.lineTo(20 + x, 300 - y);
-                ctx.stroke();
+    <div class="players-list" id="players-list">  
+        </div>  
+</div>  
 
-                if (m >= crashAt) stopRound(true);
-            }, 80);
-        }
+<div id="page-profile" class="page">  
+    <div class="profile-header">  
+        <div class="avatar-circle">В</div>  
+        <div class="user-info">  
+            <h2>Владислав</h2>  
+            <div class="flag-badge">🇷🇺 Россия</div>  
+        </div>  
+    </div>  
 
-        function stopRound(isCrash) {
-            clearInterval(timer);
-            isRunning = false;
-            let btn = document.getElementById('btn');
-            btn.innerText = "ИГРАТЬ СНОВА";
-            btn.classList.remove('btn-cashout');
-            if (isCrash) {
-                document.getElementById('m').innerText = "💥 " + m.toFixed(2) + "x";
-                document.getElementById('m').style.color = "#ff4d4d";
-            }
-        }
-    </script>
-</body>
+    <div class="action-grid">  
+        <div class="act-btn primary" onclick="addBalance()">Пополнить</div>  
+        <div class="act-btn">Награды</div>  
+    </div>  
+
+    <div class="section-box">  
+        <div class="box-header">  
+            <span>Инвентарь (0)</span>  
+            <span class="link-blue">Продать все</span>  
+        </div>  
+        <div class="inv-items">  
+            <div class="inv-slot">🔒</div>  
+            <div class="inv-slot">🔒</div>  
+            <div class="inv-slot">🔒</div>  
+            <div class="inv-slot">🔒</div>  
+        </div>  
+    </div>  
+
+    <div class="section-box">  
+        <div class="box-header">  
+            <span>Рефералы</span>  
+            <span class="link-blue">Подробнее</span>  
+        </div>  
+        <div style="font-size: 13px; color: #888; line-height: 1.4;">  
+            Зарабатывайте 10% от депозитов ваших друзей. <br>  
+            <button class="act-btn primary" style="width:100%; margin-top:10px;">Пригласить друга</button>  
+        </div>  
+    </div>  
+      
+    <div style="padding: 20px; text-align: center;">  
+        <button onclick="resetProgress()" style="background:none; border:none; color: #555; font-size: 12px;">Сброс прогресса</button>  
+    </div>  
+</div>  
+
+<div class="bottom-nav">  
+    <div class="nav-item" onclick="setPage('top')">  
+        <svg viewBox="0 0 24 24"><path d="M12 2l-3 6-6 1 4 4-1 6 6-3 6 3-1-6 4-4-6-1z"/></svg>  
+        Топ  
+    </div>  
+    <div class="nav-item active" onclick="setPage('game')">  
+        <svg viewBox="0 0 24 24"><path d="M12 2.5s-6 8-6 12c0 3.3 2.7 6 6 6s6-2.7 6-6c0-4-6-12-6-12zM12 18c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>  
+        Краш  
+    </div>  
+    <div class="nav-item" onclick="setPage('profile')">  
+        <svg viewBox="0 0 24 24"><path d="M12 12c2.2 0 4-1.8 4-4s-1.8-4-4-4-4 1.8-4 4 1.8 4 4 4zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/></svg>  
+        Профиль  
+    </div>  
+</div>
+
+<script>  
+    // --- ТОКЕН ОБНОВЛЕН ТУТ ---
+    const BOT_TOKEN = "8577027584:AAHA35xAEAiuvwXR7No25Dj6QIenix3Z4_8";
+
+    let state = {  
+        balance: parseFloat(localStorage.getItem('crash_balance')) || 100.00,  
+        betAmount: 10.00,  
+        gameState: 'IDLE', 
+        currentMult: 1.00,  
+        myBetPlaced: false,  
+        startTime: 0,  
+        crashPoint: 0,  
+        animationId: null  
+    };  
+  
+    const DOM = {  
+        balance: document.getElementById('balance-display'),  
+        mult: document.getElementById('multiplier-text'),  
+        status: document.getElementById('status-text'),  
+        btn: document.getElementById('action-btn'),  
+        canvas: document.getElementById('graphCanvas'),  
+        ctx: document.getElementById('graphCanvas').getContext('2d'),  
+        history: document.getElementById('history-row'),  
+        players: document.getElementById('players-list')  
+    };  
+  
+    function init() {  
+        updateBalanceDisplay();  
+        resizeCanvas();  
+        window.addEventListener('resize', resizeCanvas);  
+        startCountdown();  
+        setInterval(addFakePlayer, 1500);  
+    }  
+  
+    function updateBalanceDisplay() {  
+        DOM.balance.innerText = state.balance.toFixed(2);  
+        localStorage.setItem('crash_balance', state.balance.toFixed(2));  
+    }  
+  
+    function addBalance() {  
+        state.balance += 50;  
+        updateBalanceDisplay();  
+        alert("Запрос отправлен через бот. Баланс +50.00 TON");  
+    }  
+      
+    function resetProgress() {  
+        if(confirm('Сбросить данные?')) {  
+            localStorage.clear();  
+            location.reload();  
+        }  
+    }  
+  
+    function startCountdown() {  
+        state.gameState = 'IDLE';  
+        state.currentMult = 1.00;  
+        state.myBetPlaced = false;  
+        DOM.mult.classList.remove('crashed');  
+        DOM.mult.style.color = 'white';  
+        DOM.status.innerText = "Ожидание ставки...";  
+        updateButton();  
+        drawGraph(0);  
+        let count = 3;  
+        DOM.mult.innerText = count;  
+        const timer = setInterval(() => {  
+            count--;  
+            if (count > 0) DOM.mult.innerText = count;  
+            else { clearInterval(timer); startGame(); }  
+        }, 1000);  
+    }  
+  
+    function startGame() {  
+        state.gameState = 'FLYING';  
+        state.startTime = Date.now();  
+        state.crashPoint = generateCrashPoint();  
+        DOM.status.innerText = "Ракета летит!";  
+        updateButton();  
+        loop();  
+    }  
+  
+    function generateCrashPoint() {  
+        const r = Math.random();  
+        if (r < 0.1) return 1.00;  
+        return Math.floor((0.99 / (1 - r)) * 100) / 100;  
+    }  
+  
+    function loop() {  
+        if (state.gameState !== 'FLYING') return;  
+        const now = Date.now();  
+        const elapsedSeconds = (now - state.startTime) / 1000;  
+        state.currentMult = Math.pow(Math.E, 0.15 * elapsedSeconds);  
+        DOM.mult.innerText = state.currentMult.toFixed(2) + "x";  
+        drawGraph(elapsedSeconds);  
+        if (state.currentMult >= state.crashPoint) crash();  
+        else state.animationId = requestAnimationFrame(loop);  
+    }  
+  
+    function crash() {  
+        state.gameState = 'CRASHED';  
+        cancelAnimationFrame(state.animationId);  
+        DOM.mult.innerText = state.crashPoint.toFixed(2) + "x";  
+        DOM.mult.classList.add('crashed');  
+        DOM.status.innerText = "Раунд окончен";  
+        state.myBetPlaced = false;  
+        addToHistory(state.crashPoint);  
+        updateButton();  
+        setTimeout(startCountdown, 3000);  
+    }  
+  
+    DOM.btn.onclick = function() {  
+        if (state.gameState === 'IDLE') {  
+            if (state.balance >= state.betAmount) {  
+                state.balance -= state.betAmount;  
+                state.myBetPlaced = true;  
+                updateBalanceDisplay();  
+                updateButton();  
+            } else { alert("Недостаточно средств!"); }  
+        } else if (state.gameState === 'FLYING' && state.myBetPlaced) {  
+            const winAmount = state.betAmount * state.currentMult;  
+            state.balance += winAmount;  
+            state.myBetPlaced = false;  
+            updateBalanceDisplay();  
+            DOM.btn.innerText = `Взято: ${winAmount.toFixed(2)}`;  
+            DOM.btn.classList.add('cashout');  
+            DOM.btn.disabled = true;  
+        }  
+    };  
+  
+    function updateButton() {  
+        DOM.btn.disabled = false;  
+        DOM.btn.classList.remove('cashout');  
+        if (state.gameState === 'IDLE') {  
+            DOM.btn.innerText = state.myBetPlaced ? "Ставка принята" : `Сделать ставку (${state.betAmount.toFixed(2)})`;  
+            if (state.myBetPlaced) DOM.btn.disabled = true;  
+        } else if (state.gameState === 'FLYING') {  
+            if (state.myBetPlaced) {  
+                DOM.btn.innerText = `ЗАБРАТЬ ${(state.betAmount * state.currentMult).toFixed(2)}`;  
+                DOM.btn.classList.add('cashout');  
+            } else { DOM.btn.innerText = "Игра идет..."; DOM.btn.disabled = true; }  
+        } else if (state.gameState === 'CRASHED') {  
+            DOM.btn.innerText = "Ожидание раунда..."; DOM.btn.disabled = true;  
+        }  
+    }  
+  
+    function resizeCanvas() {  
+        DOM.canvas.width = DOM.canvas.offsetWidth;  
+        DOM.canvas.height = DOM.canvas.offsetHeight;  
+    }  
+  
+    function drawGraph(t) {  
+        const w = DOM.canvas.width;  
+        const h = DOM.canvas.height;  
+        DOM.ctx.clearRect(0, 0, w, h);  
+        if (state.gameState === 'IDLE') return;  
+        DOM.ctx.beginPath();  
+        DOM.ctx.lineWidth = 4;  
+        DOM.ctx.strokeStyle = '#007bff';  
+        DOM.ctx.moveTo(0, h);  
+        const x = Math.min(w * 0.9, t * 50);   
+        const y = h - Math.min(h * 0.9, Math.pow(t, 1.6) * 10);  
+        DOM.ctx.quadraticCurveTo(w * 0.2, h, x, y);  
+        DOM.ctx.stroke();  
+        DOM.ctx.font = "30px Arial";  
+        DOM.ctx.fillText(state.gameState === 'CRASHED' ? "💥" : "🚀", x - 15, y - 5);  
+    }  
+  
+    function addToHistory(val) {  
+        const div = document.createElement('div');  
+        div.className = 'hist-item' + (val >= 2.0 ? ' high' : '');  
+        div.innerText = val.toFixed(2) + 'x';  
+        DOM.history.prepend(div);  
+        if (DOM.history.children.length > 20) DOM.history.lastChild.remove();  
+    }  
+  
+    function addFakePlayer() {  
+        const names = ['Shark', 'TonWhale', 'LuckyDim', 'CryptoBro'];  
+        const div = document.createElement('div');  
+        div.className = 'player-row';  
+        const name = names[Math.floor(Math.random() * names.length)];  
+        div.innerHTML = `<span>${name}</span><span>${(Math.random()*15).toFixed(2)} TON</span>`;  
+        DOM.players.prepend(div);  
+        if (DOM.players.children.length > 6) DOM.players.lastChild.remove();  
+    }  
+  
+    function setPage(pageId) {  
+        document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));  
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));  
+        document.getElementById('page-' + pageId).classList.add('active');  
+        const idx = ['top','game','profile'].indexOf(pageId);  
+        if(idx !== -1) document.querySelectorAll('.nav-item')[idx].classList.add('active');  
+    }  
+  
+    init();  
+</script>  
+</body>  
 </html>
+
+    
+        
